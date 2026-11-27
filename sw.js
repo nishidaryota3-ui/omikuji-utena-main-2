@@ -1,4 +1,4 @@
-const CACHE_NAME = 'utena-haiku-v4';
+const CACHE_NAME = 'utena-haiku-v5';
 const ASSETS = [
   './',
   './index.html',

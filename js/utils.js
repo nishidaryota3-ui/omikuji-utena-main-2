@@ -13,7 +13,8 @@ function escapeHtml(str) {
         .replace(/&/g, "&amp;")
         .replace(/</g, "&lt;")
         .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
 }
 
 /**
@@ -39,6 +40,11 @@ function toJapaneseEra(year) {
         const kanjiYear = (reiwaYear === 1) ? "元" : toKanjiNum(String(reiwaYear));
         return `令和${kanjiYear}年`;
     }
+    if (y >= 1989) {
+        const heiseiYear = y - 1988;
+        const kanjiYear = (heiseiYear === 1) ? "元" : toKanjiNum(String(heiseiYear));
+        return `平成${kanjiYear}年`;
+    }
     return `${toKanjiNum(String(y))}年`;
 }
 
@@ -56,17 +62,23 @@ function toKanjiMonth(month) {
  */
 function formatRubyText(text) {
     if (!text) return '';
-    
+    const wrap = (base, ruby) => `<span class="ruby-wrap"><ruby>${base}<rt>${ruby}</rt></ruby></span>`;
+
+    // 半角パイプも全角パイプとして扱う
+    let formatted = String(text).replace(/\|/g, '｜');
+
     // 《よみがな》青空文庫形式（例: ｜逃散《ちようさん》 または 猿《ましら》）
-    let formatted = text.replace(/｜(.+?)《(.+?)》/g, '<span class="ruby-wrap"><ruby>$1<rt>$2</rt></ruby></span>')
-                        .replace(/([\u4E00-\u9FFF々〆ヵヶ]+)《(.+?)》/g, '<span class="ruby-wrap"><ruby>$1<rt>$2</rt></ruby></span>');
+    formatted = formatted
+        .replace(/｜([^｜《》]+)《([^《》]+)》/g, (_, b, r) => wrap(b, r))
+        .replace(/([\u4E00-\u9FFF々〆ヵヶ]+)《([^《》]+)》/g, (_, b, r) => wrap(b, r));
 
     // [よみがな] 形式
-    formatted = formatted.replace(/([一-龠々〆ヵヶ]+)\[(.*?)\]/g, '<span class="ruby-wrap"><ruby>$1<rt>$2</rt></ruby></span>');
-    // (よみがな) 形式
-    formatted = formatted.replace(/([一-龠々〆ヵヶ]+)[（(]([ぁ-んァ-ヶー]+)[）)]/g, '<span class="ruby-wrap"><ruby>$1<rt>$2</rt></ruby></span>');
-    
-    return formatted;
+    formatted = formatted.replace(/([一-龠々〆ヵヶ]+)\[([^\]]*)\]/g, (_, b, r) => wrap(b, r));
+    // (よみがな) 形式（かなのみ。「(笑)」等の通常の括弧はルビにしない）
+    formatted = formatted.replace(/([一-龠々〆ヵヶ]+)[（(]([ぁ-んァ-ヶー]+)[）)]/g, (_, b, r) => wrap(b, r));
+
+    // 対応する《》がなく残った区切り記号は表示しない
+    return formatted.replace(/｜/g, '');
 }
 
 /**

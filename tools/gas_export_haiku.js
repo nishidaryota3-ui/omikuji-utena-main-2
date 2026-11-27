@@ -58,11 +58,25 @@ function exportHaikuJson() {
       kigoKana: row[5] ? String(row[5]).trim() : '',
       season: cleanSeason,
       detailSeason: row[7] ? String(row[7]).trim() : '',
-      issueYear: row[9] ? String(row[9]).trim() : '',
-      issueMonth: row[10] ? String(row[10]).trim() : '',
-      issueNumber: row[11] ? String(row[11]).trim() : ''
+      issueYear: normalizeYear(row[9]),
+      issueMonth: normalizeMonth(row[10]),
+      issueNumber: normalizeNumber(row[11])
     });
   }
+
+  // 号ごとの句数集計（書き出し漏れの確認用）
+  const issueCounts = {};
+  haikus.forEach(h => {
+    const key = (h.issueYear || '年不明') + '年' + (h.issueMonth || '月不明') + '月' + (h.issueNumber ? '（第' + h.issueNumber + '号）' : '');
+    issueCounts[key] = (issueCounts[key] || 0) + 1;
+  });
+  const issueSummary = Object.keys(issueCounts)
+    .sort((a, b) => {
+      const pa = a.match(/\d+/g) || [], pb = b.match(/\d+/g) || [];
+      return (Number(pb[0]) || 0) - (Number(pa[0]) || 0) || (Number(pb[1]) || 0) - (Number(pa[1]) || 0);
+    })
+    .map(k => k + '：' + issueCounts[k] + '句')
+    .join('\n');
 
   const jsonString = JSON.stringify(haikus, null, 2);
   const count = haikus.length;
@@ -87,6 +101,8 @@ function exportHaikuJson() {
       <body>
         <h3>🌸 haiku.json 書き出し完了（合計 ${count} 句）</h3>
         <div class="desc">以下の内容をコピーして GitHub の <code>haiku.json</code> を上書きするか、ダウンロードしてファイルを置き換えてください。</div>
+        <div class="desc">シート「${escapeHtml(sheet.getName())}」から書き出しました。号ごとの句数（新しい順）：</div>
+        <textarea readonly style="height: 90px;">${escapeHtml(issueSummary)}</textarea>
         <textarea id="jsonArea" readonly>${escapeHtml(jsonString)}</textarea>
         <div class="btn-row">
           <button class="btn-copy" onclick="copyJson()">📋 内容をコピー</button>
@@ -121,6 +137,47 @@ function exportHaikuJson() {
   .setHeight(420);
 
   SpreadsheetApp.getUi().showModalDialog(htmlOutput, 'haiku.json のエクスポート');
+}
+
+/**
+ * 全角数字を半角に
+ */
+function toHalfWidthDigits(str) {
+  return String(str).replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0));
+}
+
+/**
+ * 発行年を西暦4桁の文字列に正規化（2026 / "2026年" / "令和8年" / Date型 に対応）
+ */
+function normalizeYear(v) {
+  if (v === '' || v === null || v === undefined) return '';
+  if (v instanceof Date) return String(v.getFullYear());
+  const s = toHalfWidthDigits(v).trim();
+  let m = s.match(/令和\s*(\d+|元)/);
+  if (m) return String(2018 + (m[1] === '元' ? 1 : Number(m[1])));
+  m = s.match(/平成\s*(\d+|元)/);
+  if (m) return String(1988 + (m[1] === '元' ? 1 : Number(m[1])));
+  m = s.match(/\d{4}/);
+  return m ? m[0] : s;
+}
+
+/**
+ * 発行月を "1"〜"12" の文字列に正規化（10 / "10月" / "１０" / Date型 に対応）
+ */
+function normalizeMonth(v) {
+  if (v === '' || v === null || v === undefined) return '';
+  if (v instanceof Date) return String(v.getMonth() + 1);
+  const m = toHalfWidthDigits(v).match(/\d+/);
+  return m ? String(Number(m[0])) : String(v).trim();
+}
+
+/**
+ * 号数を数字のみの文字列に正規化（216 / "第216号" に対応）
+ */
+function normalizeNumber(v) {
+  if (v === '' || v === null || v === undefined) return '';
+  const m = toHalfWidthDigits(v).match(/\d+/);
+  return m ? String(Number(m[0])) : String(v).trim();
 }
 
 function escapeHtml(str) {

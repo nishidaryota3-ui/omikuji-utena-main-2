@@ -131,44 +131,7 @@ function showLoadingError() {
     }
 }
 
-// 🌸 年代の和暦変換（令和・平成に対応）
-function toJapaneseEra(yearNum) {
-    let y = Number(yearNum);
-    if (!y) return `${yearNum}年`;
-    if (y >= 2019) {
-        let rYear = y - 2018;
-        const kanjiNums = ['元', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
-        return `令和${kanjiNums[rYear - 1] || rYear}年`;
-    } else if (y >= 1989) {
-        let hYear = y - 1988;
-        return `平成${hYear === 1 ? '元' : hYear}年`;
-    }
-    return `${y}年`;
-}
-
-function toKanjiMonth(monthNum) {
-    const map = {'1':'一', '2':'二', '3':'三', '4':'四', '5':'五', '6':'六', '7':'七', '8':'八', '9':'九', '10':'十', '11':'十一', '12':'十二'};
-    let m = String(monthNum).trim();
-    return map[m] ? `${map[m]}月` : `${m}月`;
-}
-
-// 🌸 ルビ変換処理（|漢字(ルビ) または 漢字(ルビ) の両記法に対応）
-function formatRubyText(text) {
-    if (!text) return '';
-    let str = String(text).replace(/｜/g, '|');
-
-    // 1. パイプ記法 |漢字《ルビ》
-    str = str.replace(/\|([^《（(]+)[《（(]([^》）)]+)[》）)]/g, (_, target, ruby) => {
-        return `<span class="ruby-block"><ruby>${target}<rt>${ruby}</rt></ruby></span>`;
-    });
-
-    // 2. 自動漢字検出 漢字《ルビ》
-    str = str.replace(/([\u4E00-\u9FFF\u3005]+)[《（(]([^》）)]+)[》）)]/g, (_, target, ruby) => {
-        return `<span class="ruby-block"><ruby>${target}<rt>${ruby}</rt></ruby></span>`;
-    });
-
-    return str;
-}
+// ※ toJapaneseEra / toKanjiMonth / formatRubyText / shuffleArray / escapeHtml は js/utils.js に一本化
 
 // 🎲 おみ句じ起動処理
 // 🎲 おみ句じ直接起動（いっしょくた）
@@ -197,10 +160,10 @@ function updateBreadcrumb() {
             if (navState.currentLayer === 'kushuAuthorHubPage') {
                 html += ` <span class="separator">&lt;</span> <span class="current">${escapeHtml(navState.authorName)}</span>`;
             } else if (navState.currentLayer === 'kushuChronoPage') {
-                html += ` <span class="separator">&lt;</span> <span class="link" onclick="showKushuAuthorHub('${escapeHtml(navState.authorName)}')">${escapeHtml(navState.authorName)}</span>`;
+                html += ` <span class="separator">&lt;</span> <span class="link" data-author="${escapeHtml(navState.authorName)}" onclick="showKushuAuthorHub(this.dataset.author)">${escapeHtml(navState.authorName)}</span>`;
                 html += ` <span class="separator">&lt;</span> <span class="current">時系列</span>`;
             } else if (navState.currentLayer === 'roomPage' && currentDisplayType === 'kushu_author') {
-                html += ` <span class="separator">&lt;</span> <span class="link" onclick="showKushuAuthorHub('${escapeHtml(navState.authorName)}')">${escapeHtml(navState.authorName)}</span>`;
+                html += ` <span class="separator">&lt;</span> <span class="link" data-author="${escapeHtml(navState.authorName)}" onclick="showKushuAuthorHub(this.dataset.author)">${escapeHtml(navState.authorName)}</span>`;
                 html += ` <span class="separator">&lt;</span> <span class="current">おみ句じ</span>`;
             }
         }
@@ -232,7 +195,7 @@ function updateBreadcrumb() {
         }
         if (navState.currentLayer === 'saijikiListRoomPage' && navState.authorName) {
             html += ` <span class="separator">&lt;</span> <span class="link" onclick="showUtenaAuthorListPage()">俳人別</span>`;
-            html += ` <span class="separator">&lt;</span> <span class="current">${navState.authorName}</span>`;
+            html += ` <span class="separator">&lt;</span> <span class="current">${escapeHtml(navState.authorName)}</span>`;
         }
     }
     container.innerHTML = html;
@@ -660,13 +623,6 @@ function openRoom(type, targetValue, displayName) {
     updateHaikuDisplay();
 }
 
-function shuffleArray(array) { 
-    for (let i = array.length - 1; i > 0; i--) { 
-        const j = Math.floor(Math.random() * (i + 1)); 
-        [array[i], array[j]] = [array[j], array[i]]; 
-    } 
-}
-
 function changeHaiku(direction) { 
     if (currentIndex + direction >= 0 && currentIndex + direction < currentRoomHaikus.length) { 
         currentIndex += direction; 
@@ -692,12 +648,18 @@ function revealHiddenInfo() {
     if (mainTag) {
         mainTag.className = 'info-upper-tag';
         if (navState.category === 'haiku') {
-            mainTag.innerHTML = `<div><a href="javascript:void(0);" onclick="jumpToAuthorRoom('${currentHaiku.author}')">${currentHaiku.author}</a></div>`;
+            mainTag.innerHTML = `<div><a href="javascript:void(0);" data-author="${escapeHtml(currentHaiku.author)}" onclick="jumpToAuthorRoom(this.dataset.author)">${escapeHtml(currentHaiku.author)}</a></div>`;
         } else {
-            mainTag.innerHTML = `<div class="info-kigo-sub">${kigoStr}</div><div><a href="javascript:void(0);" onclick="jumpToAuthorRoom('${currentHaiku.author}')">${currentHaiku.author}</a></div>`;
+            mainTag.innerHTML = `<div class="info-kigo-sub">${escapeHtml(kigoStr)}</div><div><a href="javascript:void(0);" data-author="${escapeHtml(currentHaiku.author)}" onclick="jumpToAuthorRoom(this.dataset.author)">${escapeHtml(currentHaiku.author)}</a></div>`;
         }
     }
     updateBreadcrumb();
+}
+
+// 🌸 作者名タップ時：その作者の句集（時系列／おみ句じ選択）へ移動
+function jumpToAuthorRoom(authorName) {
+    if (!authorName || authorName === '作者不詳') return;
+    showKushuAuthorHub(authorName);
 }
 
 // 🌸 作品鑑賞画面の表示更新
@@ -798,7 +760,8 @@ function initSwipeEvents() {
 // ⌨️ キーボード操作
 document.addEventListener('keydown', function(event) {
     const activeEl = document.activeElement;
-    if (activeEl && activeEl.tagName === 'INPUT') return;
+    if (activeEl && (['INPUT', 'TEXTAREA', 'SELECT'].includes(activeEl.tagName) || activeEl.isContentEditable)) return;
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
 
     if (event.key === 'o' || event.key === 'O') { 
         launchOmikuji(); 

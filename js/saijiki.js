@@ -80,23 +80,6 @@ function clearSaijikiSearch(event) {
     renderSaijikiKigoList();
 }
 
-function getGojuonRowChar(kana) {
-    if (!kana) return 'あ';
-    const c = kana.charAt(0);
-    if ('あいうえおぁぃぅぇぉ'.includes(c)) return 'あ';
-    if ('かきくけこがぎぐげご'.includes(c)) return 'か';
-    if ('さしすせそざじずぜぞ'.includes(c)) return 'さ';
-    if ('たちつてとだぢづでどっ'.includes(c)) return 'た';
-    if ('なにぬねの'.includes(c)) return 'な';
-    if ('はひふへほばびぶべぼぱぴぷぺぽ'.includes(c)) return 'は';
-    if ('まみむめも'.includes(c)) return 'ま';
-    if ('やゆよゃゅょ'.includes(c)) return 'や';
-    if ('らりるれろ'.includes(c)) return 'ら';
-    if ('わをん'.includes(c)) return 'わ';
-    return 'あ';
-}
-
-
 // 🌸 季寄せ季語一覧の描画（右から左へ並ぶ縦書きリスト ＋ 句数バッジ ＋ 五十音/時候順切り替え）
 function renderSaijikiKigoList() {
     const container = document.getElementById('saijikiKigoList');
@@ -348,23 +331,24 @@ function openSaijikiRoom(kigoName) {
         card.className = 'saijiki-haiku-card';
         card.innerHTML = `
             <div class="saijiki-phrase">${formatRubyText(item.phrase)}</div>
-            <div class="saijiki-author">${item.author}</div>
+            <div class="saijiki-author">${escapeHtml(item.author)}</div>
         `;
         container.appendChild(card);
     });
+
+    // renderPage() は共通ヘッダー（季語名・ℹ）をリセットするため、先に画面遷移してから設定する
+    renderPage('saijikiListRoomPage');
 
     // 右上に季語名と「ℹ️」ボタンを設置して解説カードもいつでも確認可能に
     const mainTag = document.getElementById('roomMainTag');
     const infoTrigger = document.getElementById('infoTrigger');
     if (mainTag) {
-        mainTag.innerHTML = `<span style="font-size: 0.95rem; cursor: pointer;" onclick="openKigoCard('${escapeHtml(kigoName)}')">${escapeHtml(kigoName)}</span>`;
+        mainTag.innerHTML = `<span style="font-size: 0.95rem; cursor: pointer;" data-kigo="${escapeHtml(kigoName)}" onclick="openKigoCard(this.dataset.kigo)">${escapeHtml(kigoName)}</span>`;
     }
     if (infoTrigger) {
         infoTrigger.style.display = 'block';
         infoTrigger.onclick = () => openKigoCard(kigoName);
     }
-
-    renderPage('saijikiListRoomPage');
     adjustScrollAlignment(container);
 }
 
